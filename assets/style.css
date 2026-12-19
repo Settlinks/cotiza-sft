@@ -109,3 +109,78 @@ table.lines textarea { min-height: 34px; }
 .lang-toggle button { border: 0; border-radius: 0; padding: 5px 10px; font-size: 12px; font-weight: 600; background: #fff; color: var(--muted); }
 .lang-toggle button.on { background: var(--primary); color: #fff; }
 .lang-corner { position: fixed; top: 12px; right: 16px; z-index: 30; }
+
+
+/* ======================================================================
+ * Santa Fe Tijuana look (header bridge, footer, brand colours).
+ * Everything is scoped to html.sft, which app.js adds on every page
+ * except print.html, so printed quotes and invoices are not affected.
+ * ====================================================================== */
+html.sft {
+  --sft-crimson: #5A0F0F; --sft-crimson2: #7A1515; --sft-black: #1E1E1E; --sft-gray: #6B6B6B; --sft-light: #ECEAE6;
+  --bg: #F6F4F1; --ink: #1E1E1E; --muted: #6B6B6B; --line: #E1DDD7;
+}
+html.sft body { font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); }
+html.sft h1, html.sft h2, html.sft h3, html.sft .topbar .brand { font-family: 'Montserrat', 'Poppins', system-ui, sans-serif; letter-spacing: -.01em; }
+
+/* Bridge bar */
+.sft-bridge { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 56px; padding: 0 24px; background: var(--sft-black, #1E1E1E); position: relative; z-index: 20; }
+.sft-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; min-width: 0; }
+.sft-brand img { display: block; width: 30px; height: 30px; object-fit: contain; }
+.sft-word { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 15px; color: #fff; white-space: nowrap; }
+.sft-word span { color: #c13030; }
+.sft-sub { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: rgba(255,255,255,.4); padding-left: 10px; border-left: 1px solid rgba(255,255,255,.15); white-space: nowrap; }
+.sft-links { display: flex; align-items: center; gap: 4px; }
+.sft-links a { font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; text-decoration: none; color: rgba(255,255,255,.55); padding: 8px 12px; border-bottom: 2px solid transparent; white-space: nowrap; }
+.sft-links a:hover { color: #fff; }
+.sft-links a.active { color: #fff; border-bottom-color: #c13030; }
+.sft-links a.sft-back { display: inline-flex; align-items: center; gap: 7px; color: #fff; background: rgba(255,255,255,.08); border-radius: 6px; margin-right: 8px; }
+.sft-links a.sft-back:hover { background: var(--sft-crimson, #5A0F0F); }
+body:has(.lang-corner) .sft-bridge { padding-right: 120px; }
+html.sft .lang-corner { position: absolute; top: 12px; right: 16px; z-index: 30; }
+html.sft .sft-bridge .lang-toggle, html.sft .lang-corner .lang-toggle { border-color: rgba(255,255,255,.25); background: transparent; }
+html.sft .lang-corner .lang-toggle button { background: transparent; color: rgba(255,255,255,.65); }
+html.sft .lang-corner .lang-toggle button.on { background: var(--sft-crimson, #5A0F0F); color: #fff; }
+
+/* App top bar: light, crimson accent */
+html.sft .topbar { border-bottom: 3px solid var(--sft-crimson); top: 0; }
+html.sft .topbar nav a.active { background: var(--sft-crimson); color: #fff; }
+html.sft .topbar nav a:hover { background: var(--sft-light); }
+/* Buttons and accents use the Santa Fe Tijuana crimson (company colours still apply to printed documents) */
+html.sft button.primary, html.sft .btn.primary { background: var(--sft-crimson); border-color: var(--sft-crimson); color: #fff; }
+html.sft button.primary:hover, html.sft .btn.primary:hover { background: var(--sft-crimson2); border-color: var(--sft-crimson2); }
+html.sft .lang-toggle button.on { background: var(--sft-crimson); color: #fff; }
+html.sft main a:not(.btn), html.sft .card a:not(.btn) { color: var(--sft-crimson); }
+html.sft :focus-visible { outline: 2px solid var(--sft-crimson); outline-offset: 2px; }
+html.sft .login, html.sft .card.login { border-top: 4px solid var(--sft-crimson); }
+html.sft .center { min-height: calc(100vh - 56px); }
+html.sft .host-banner { background: #f6ecec; border-bottom: 1px solid #e6cfcf; color: var(--sft-black); }
+
+/* Footer */
+.sft-footer { background: #151515; color: rgba(255,255,255,.4); padding: 48px 24px 28px; margin-top: 48px; font-family: 'Poppins', sans-serif; }
+.sft-footer-inner { max-width: 1400px; margin: 0 auto; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 40px; align-items: start; }
+.sft-flogo { display: flex; align-items: center; gap: 8px; font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 16px; color: rgba(255,255,255,.6); margin-bottom: 10px; }
+.sft-flogo img { filter: brightness(0) invert(1); opacity: .6; }
+.sft-flogo b { color: #c13030; }
+.sft-tag { font-size: 12px; line-height: 1.7; max-width: 280px; margin: 0 0 14px; }
+.sft-social { display: flex; flex-wrap: wrap; gap: 8px; }
+.sft-social a { font-size: 11px; color: rgba(255,255,255,.55); text-decoration: none; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 5px 12px; }
+.sft-social a:hover { color: #fff; border-color: #c13030; }
+.sft-ftitle { font-family: 'Montserrat', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.3); margin-bottom: 14px; }
+.sft-flinks { display: flex; flex-direction: column; gap: 8px; }
+.sft-flinks a { font-size: 13px; color: rgba(255,255,255,.45); text-decoration: none; }
+.sft-flinks a:hover { color: rgba(255,255,255,.85); }
+.sft-fbottom { max-width: 1400px; margin: 32px auto 0; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.07); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 11px; color: rgba(255,255,255,.28); }
+
+@media (max-width: 1024px) {
+  .sft-footer-inner { grid-template-columns: 1fr 1fr; row-gap: 32px; }
+  .sft-sub { display: none; }
+}
+@media (max-width: 760px) {
+  .sft-bridge { padding: 0 14px; gap: 10px; }
+  .sft-links a.sft-opt { display: none; }
+  .sft-links a.sft-back { margin-right: 0; }
+  body:has(.lang-corner) .sft-bridge { padding-right: 104px; }
+  .sft-footer-inner { grid-template-columns: 1fr; }
+}
+@media print { .sft-bridge, .sft-footer { display: none !important; } }
