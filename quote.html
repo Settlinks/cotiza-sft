@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quote</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<main>
+  <div class="toolbar">
+    <h1 id="title" style="margin:0"></h1>
+    <span id="badge"></span>
+    <select id="revSel" style="max-width:140px" hidden></select>
+    <span class="spacer"></span>
+    <button id="btnSave" class="primary" data-t="save"></button>
+    <button id="btnPrint" data-t="print"></button>
+    <button id="btnEmail"></button>
+    <select id="stSel" style="max-width:190px"></select>
+    <button id="btnConvert" hidden></button>
+  </div>
+  <p id="lockNote" class="muted" hidden></p>
+
+  <fieldset id="form" style="border:0;padding:0;margin:0">
+  <div class="card">
+    <h2 style="margin-top:0" data-t="client"></h2>
+    <div class="grid">
+      <div class="wide"><label for="clientName" data-t="customer"></label>
+        <input id="clientName" list="clientList" autocomplete="off"><datalist id="clientList"></datalist></div>
+      <div class="wide grid two">
+        <div><label for="billTo" data-t="billTo"></label><textarea id="billTo"></textarea></div>
+        <div><label for="shipTo" data-t="shipTo"></label><textarea id="shipTo"></textarea></div>
+      </div>
+    </div>
+    <p><button class="link" id="btnSaveClient" type="button"></button></p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hdrTitle"></h2>
+    <div class="grid" id="fields"></div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div><label for="currency" data-t="currency"></label><select id="currency"></select></div>
+      <div><label for="language" data-t="language"></label><select id="language"><option value="es">Español</option><option value="en">English</option></select></div>
+      <div><label for="discountPct" data-t="discount"></label><select id="discountPct"></select></div>
+      <div><label for="tax">Tax / Impuesto</label><select id="tax"></select></div>
+      <div class="wide"><label for="notes" data-t="notes"></label><textarea id="notes"></textarea></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <table class="list lines">
+      <thead><tr><th style="width:40px" data-t="line"></th><th data-t="description"></th><th style="width:120px" class="num" data-t="unitCost"></th>
+        <th style="width:90px" class="num" data-t="quantity"></th><th style="width:100px" data-t="unit"></th><th style="width:130px" class="num" data-t="amount"></th><th style="width:32px"></th></tr></thead>
+      <tbody id="lines"></tbody>
+    </table>
+    <datalist id="productList"></datalist><datalist id="unitList"></datalist>
+    <p><button type="button" id="btnAddLine">+ <span data-t="add"></span></button></p>
+    <div class="totals" id="totals"></div>
+  </div>
+  </fieldset>
+</main>
+
+<script>
+App.init().then(function (cfg) {
+  var $ = App.$, s = cfg.settings, L = cfg.lists, lang = App.uiLang(), sess = API.Session.get();
+  var quote = null, clients = [], products = [], readOnly = false;
+  var CORE = ['date', 'expiry', 'salesperson', 'attn']; // stored in their own columns
+  var DATE_FIELDS = ['date', 'expiry', 'expectedDate'];
+  var LIST_FOR = { paymentTerms: 'paymentTerms', shippingMethod: 'shippingMethods', delivery: 'delivery', service: 'services', advancePayment: 'advancePayment' };
+
+  $('#hdrTitle').textContent = lang === 'es' ? 'Datos de la cotización' : 'Quote details';
+  $('#btnSaveClient').textContent = lang === 'es' ? '+ Guardar como cliente' : '+ Save as client';
+  $('#btnConvert').textContent = lang === 'es' ? 'Convertir a factura' : 'Convert to invoice';
+  $('#btnEmail').textContent = lang === 'es' ? 'Enviar por correo' : 'Email';
+  $('#btnEmail').onclick = function () {
+    window.onEmailSent = function () { API.call('getQuote', { quoteNo: quote.quoteNo }).then(show); };
+    App.emailDialog('quote', quote.quoteNo, quote.rev, cfg);
+  };
+
+  // ----- Selects from company settings -----
+  $('#currency').innerHTML = (cfg.currencies.length ? cfg.currencies : [{ code: cfg.company.currency }])
+    .map(function (c) { return '<option>' + App.esc(c.code) + '</option>'; }).join('');
+  $('#discountPct').innerHTML = L.discounts.map(function (d) { return '<option value="' + App.esc(d) + '">' + App.esc(d) + '%</option>'; }).join('');
+  $('#tax').innerHTML = '<option value="|0">' + App.esc(s.noTaxText || App.t('noTax')) + '</option>' +
+    cfg.taxRates.map(function (t) { return '<option value="' + App.esc(t.taxName + '|' + t.rate) + '">' + App.esc(t.taxName + ' ' + t.rate + '% ' + (t.region || '')) + '</option>'; }).join('');
+  $('#unitList').innerHTML = L.units.map(function (u) { return '<option value="' + App.esc(u) + '">'; }).join('');
+  $('#stSel').innerHTML = Engine.QUOTE_STATUSES.filter(function (x) { return x !== 'Invoiced'; }).map(function (x) { return '<option>' + x + '</option>'; }).join('');
+
+  // ----- Header fields shown for this company -----
+  $('#fields').innerHTML = Engine.HEADER_FIELDS.filter(function (k) { return App.fieldShown(s, k) || CORE.indexOf(k) >= 0; }).map(function (k) {
+    var id = 'f_' + k, label = '<label for="' + id + '">' + App.esc(App.fieldLabel(s, k)) + '</label>';
+    if (DATE_FIELDS.indexOf(k) >= 0) return '<div>' + label + '<input type="date" id="' + id + '"></div>';
+    if (LIST_FOR[k]) return '<div>' + label + '<input id="' + id + '" list="dl_' + k + '"><datalist id="dl_' + k + '">' +
+      (L[LIST_FOR[k]] || []).map(function (v) { return '<option value="' + App.esc(k === 'advancePayment' ? v + '%' : v) + '">'; }).join('') + '</datalist></div>';
+    return '<div>' + label + '<input id="' + id + '"></div>';
+  }).join('');
+
+  // ----- Lines -----
+  function lineRow(l) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td class="ln"></td><td><input class="p" list="productList" placeholder="' + App.esc(App.t('products')) + '..." style="font-size:12px;margin-bottom:2px"' + (products.length ? '' : ' hidden') + '><textarea class="d" rows="1"></textarea></td>' +
+      '<td><input class="c num" type="number" step="0.01" style="text-align:right"></td><td><input class="q" type="number" step="any" style="text-align:right"></td>' +
+      '<td><input class="u" list="unitList"></td><td class="num a"></td><td><button type="button" class="link rm" title="' + App.t('del') + '">x</button></td>';
+    $('.d', tr).value = l.description || ''; $('.c', tr).value = l.unitCost === undefined ? '' : l.unitCost;
+    $('.q', tr).value = l.qty === undefined ? 1 : l.qty; $('.u', tr).value = l.unit || L.units[0] || '';
+    $('.rm', tr).onclick = function () { tr.remove(); recalc(); };
+    $('.p', tr).addEventListener('change', function () {
+      var v = $('.p', tr).value;
+      var p = products.filter(function (x) { return x.sku === v || x.description === v; })[0];
+      if (p) { $('.d', tr).value = p.description; $('.c', tr).value = convertPrice(p.price); if (p.unit) $('.u', tr).value = p.unit; $('.p', tr).value = ''; recalc(); }
+    });
+    var grow = function () { var d = $('.d', tr); d.style.height = 'auto'; d.style.height = (d.scrollHeight + 2) + 'px'; };
+    $('.d', tr).addEventListener('input', grow); setTimeout(grow, 0);
+    tr.addEventListener('input', recalc);
+    $('#lines').appendChild(tr);
+  }
+  // Product prices are kept in the company's default currency; convert when the quote uses another one.
+  function rateOf(code) {
+    if (code === cfg.company.currency) return 1;
+    var c = cfg.currencies.filter(function (x) { return x.code === code; })[0];
+    return c && Number(c.rate) > 0 ? Number(c.rate) : 0;
+  }
+  function convertPrice(price) {
+    var r = rateOf($('#currency').value);
+    return r ? Engine.round2(Number(price) / r) : price;
+  }
+  function readLines() {
+    return App.$$('#lines tr').map(function (tr) {
+      return { description: $('.d', tr).value, unitCost: $('.c', tr).value, qty: $('.q', tr).value, unit: $('.u', tr).value };
+    });
+  }
+  function recalc() {
+    var cur = $('#currency').value, tx = $('#tax').value.split('|');
+    App.$$('#lines tr').forEach(function (tr, i) {
+      $('.ln', tr).textContent = i + 1;
+      $('.a', tr).textContent = App.money((parseFloat($('.c', tr).value) || 0) * (parseFloat($('.q', tr).value) || 0), cur, lang);
+    });
+    var t = Engine.calcTotals(Engine.calcLines(readLines()), $('#discountPct').value, tx[1], s.taxMode);
+    $('#totals').innerHTML =
+      '<div><span>' + App.t('subtotal') + '</span><span>' + App.money(t.subtotal, cur, lang) + '</span></div>' +
+      '<div><span>' + App.t('discount') + ' (' + $('#discountPct').value + '%)</span><span>' + App.money(-t.discount, cur, lang) + '</span></div>' +
+      '<div><span>' + App.t('subtotalDiscount') + '</span><span>' + App.money(t.afterDiscount, cur, lang) + '</span></div>' +
+      '<div><span>' + App.esc(tx[0] || s.noTaxText) + (tx[0] ? ' ' + tx[1] + '%' : '') + '</span><span>' + App.money(t.tax, cur, lang) + '</span></div>' +
+      '<div class="grand"><span>' + App.t('total') + '</span><span>' + App.money(t.total, cur, lang) + '</span></div>' +
+      '<div class="muted" style="font-size:12px">' + App.esc(Engine.amountInWords(t.total, cur, $('#language').value, s.amountWordsStyle)) + '</div>' +
+      (cur !== cfg.company.currency && rateOf(cur) ? '<div class="muted" style="font-size:12px">1 ' + App.esc(cur) + ' = ' + rateOf(cur) + ' ' + App.esc(cfg.company.currency) +
+        ' (' + App.money(t.total * rateOf(cur), cfg.company.currency, lang) + ')</div>' : '');
+  }
+  ['#currency', '#discountPct', '#tax', '#language'].forEach(function (id) { $(id).onchange = recalc; });
+  $('#btnAddLine').onclick = function () { lineRow({}); recalc(); };
+
+  // ----- Clients -----
+  function fillClient() {
+    var c = clients.filter(function (x) { return x.name === $('#clientName').value; })[0];
+    if (!c) return;
+    $('#billTo').value = c.billTo || ''; $('#shipTo').value = c.shipTo || '';
+    if ($('#f_attn') && !$('#f_attn').value) $('#f_attn').value = c.contact || c.name;
+    if ($('#f_email')) $('#f_email').value = c.email || '';
+    if ($('#f_phone')) $('#f_phone').value = c.phone || '';
+    $('#clientName').dataset.id = c.id;
+  }
+  $('#clientName').addEventListener('change', fillClient);
+  $('#btnSaveClient').onclick = function () {
+    var name = $('#clientName').value.trim(); if (!name) return;
+    API.call('saveRecord', { table: 'Clients', record: { id: $('#clientName').dataset.id || '', name: name, contact: $('#f_attn') ? $('#f_attn').value : '',
+      email: $('#f_email') ? $('#f_email').value : '', phone: $('#f_phone') ? $('#f_phone').value : '', billTo: $('#billTo').value, shipTo: $('#shipTo').value } })
+      .then(function (c) { $('#clientName').dataset.id = c.id; App.toast(App.t('saved')); loadLists(); }).catch(App.fail);
+  };
+
+  // ----- Load / show / save -----
+  function show(q) {
+    quote = q;
+    var isNew = !q.quoteNo;
+    $('#title').textContent = isNew ? App.t('newQuote') : App.t('quotation') + ' ' + Engine.displayQuoteNo(s, q);
+    document.title = $('#title').textContent;
+    $('#badge').innerHTML = isNew ? '' : App.statusBadge(q.status);
+    $('#clientName').value = q.clientName || ''; $('#clientName').dataset.id = q.clientId || '';
+    $('#billTo').value = q.billTo || ''; $('#shipTo').value = q.shipTo || '';
+    $('#currency').value = q.currency || cfg.company.currency;
+    $('#language').value = q.language || cfg.company.language || 'es';
+    $('#discountPct').value = String(q.discountPct || 0);
+    var tv = (q.taxName || '') + '|' + (q.taxRate || 0);
+    $('#tax').value = (isNew && cfg.taxRates.length) ? $('#tax').options[1].value : (App.$$('#tax option').some(function (o) { return o.value === tv; }) ? tv : $('#tax').options[0].value);
+    $('#notes').value = q.notes !== undefined ? q.notes : s.defaultNotes;
+    var f = q.fields || {};
+    Engine.HEADER_FIELDS.forEach(function (k) {
+      var el = $('#f_' + k); if (!el) return;
+      el.value = CORE.indexOf(k) >= 0 ? (q[k] || '') : (f[k] || '');
+    });
+    if (isNew) {
+      $('#f_date').value = Engine.isoDate(new Date());
+      $('#f_expiry').value = Engine.addDays($('#f_date').value, s.validityDays);
+      $('#f_salesperson').value = sess.name || '';
+      if ($('#f_leadTime')) $('#f_leadTime').value = s.leadTime || '';
+    }
+    $('#lines').innerHTML = '';
+    (q.lines && q.lines.length ? q.lines : [{}]).forEach(lineRow);
+    // revisions
+    $('#revSel').hidden = !(q.revisions && q.revisions.length > 1);
+    if (q.revisions) {
+      $('#revSel').innerHTML = q.revisions.map(function (r) { return '<option value="' + r + '">' + App.t('revision') + ' ' + ('0' + r).slice(-2) + '</option>'; }).join('');
+      $('#revSel').value = String(q.rev);
+    }
+    var latest = !q.revisions || Number(q.rev) === q.revisions[q.revisions.length - 1];
+    readOnly = q.status === 'Invoiced' || !latest;
+    $('#form').disabled = readOnly;
+    $('#btnSave').hidden = readOnly; $('#stSel').hidden = isNew || readOnly; $('#btnPrint').hidden = isNew; $('#btnEmail').hidden = isNew;
+    $('#stSel').value = q.status || 'Draft';
+    $('#btnConvert').hidden = q.status !== 'Accepted' || !latest;
+    $('#lockNote').hidden = !readOnly;
+    $('#lockNote').innerHTML = q.status === 'Invoiced'
+      ? (lang === 'es' ? 'Cotización facturada en ' : 'Invoiced as ') + '<a href="invoice?no=' + encodeURIComponent(q.invoiceNo) + '">' + App.esc(q.invoiceNo) + '</a>'
+      : (lang === 'es' ? 'Revisión anterior, solo lectura.' : 'Older revision, read only.');
+    if (!readOnly && q.status && q.status !== 'Draft') {
+      $('#lockNote').hidden = false;
+      $('#lockNote').textContent = lang === 'es' ? 'Al guardar cambios se creará una nueva revisión.' : 'Saving changes will create a new revision.';
+    }
+    recalc();
+  }
+
+  function collect() {
+    var tx = $('#tax').value.split('|'), fields = {}, q = {};
+    Engine.HEADER_FIELDS.forEach(function (k) {
+      var el = $('#f_' + k); if (!el) return;
+      if (CORE.indexOf(k) >= 0) q[k] = el.value; else fields[k] = el.value;
+    });
+    q.quoteNo = quote.quoteNo || ''; q.status = quote.status || 'Draft'; q.createdBy = quote.createdBy || '';
+    q.clientId = $('#clientName').dataset.id || ''; q.clientName = $('#clientName').value;
+    q.billTo = $('#billTo').value; q.shipTo = $('#shipTo').value; q.fields = fields;
+    q.notes = $('#notes').value; q.currency = $('#currency').value; q.language = $('#language').value;
+    q.discountPct = $('#discountPct').value; q.taxName = tx[0]; q.taxRate = tx[1];
+    return q;
+  }
+
+  $('#btnSave').onclick = function () {
+    var btn = this; btn.disabled = true;
+    API.call('saveQuote', { quote: collect(), lines: readLines() }).then(function (q) {
+      App.toast(App.t('saved') + ': ' + Engine.displayQuoteNo(s, q));
+      history.replaceState(null, '', 'quote?no=' + encodeURIComponent(q.quoteNo));
+      show(q);
+    }).catch(App.fail).then(function () { btn.disabled = false; });
+  };
+  $('#btnPrint').onclick = function () {
+    window.open('print?type=quote&no=' + encodeURIComponent(quote.quoteNo) + '&rev=' + quote.rev, '_blank');
+  };
+  $('#stSel').onchange = function () {
+    API.call('setQuoteStatus', { quoteNo: quote.quoteNo, status: this.value }).then(function (q) { show(q); App.toast(App.t('saved')); }).catch(App.fail);
+  };
+  $('#revSel').onchange = function () {
+    API.call('getQuote', { quoteNo: quote.quoteNo, rev: this.value }).then(show).catch(App.fail);
+  };
+  $('#btnConvert').onclick = function () {
+    if (!confirm(lang === 'es' ? '¿Crear la factura de esta cotización?' : 'Create an invoice from this quote?')) return;
+    API.call('convertToInvoice', { quoteNo: quote.quoteNo }).then(function (inv) { location.href = 'invoice?no=' + encodeURIComponent(inv.invoiceNo); }).catch(App.fail);
+  };
+
+  function loadLists() {
+    return Promise.all([API.call('list', { table: 'Clients' }), API.call('list', { table: 'Products' })]).then(function (r) {
+      clients = r[0]; products = r[1];
+      $('#clientList').innerHTML = clients.map(function (c) { return '<option value="' + App.esc(c.name) + '">'; }).join('');
+      $('#productList').innerHTML = products.map(function (p) { return '<option value="' + App.esc(p.sku) + '">' + App.esc(p.description) + '</option>'; }).join('');
+    });
+  }
+
+  loadLists().then(function () {
+    var no = App.qs('no');
+    if (no) return API.call('getQuote', { quoteNo: no, rev: App.qs('rev') }).then(show);
+    show({ lines: [] });
+  }).catch(App.fail);
+});
+</script>
+</body>
+</html>

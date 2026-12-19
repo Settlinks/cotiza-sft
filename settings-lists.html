@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lists and taxes</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<main>
+  <div class="toolbar"><h1 style="margin:0" data-t="lists"></h1><span class="spacer"></span><button class="primary" id="btnSave" data-t="save"></button></div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hLists"></h2>
+    <p class="muted" id="listsHelp"></p>
+    <div class="grid" id="lists"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hTax"></h2>
+    <table class="list"><thead><tr><th id="thRegion"></th><th id="thTaxName"></th><th class="num">%</th><th></th></tr></thead><tbody id="taxRows"></tbody></table>
+    <p><button type="button" id="addTax">+ <span data-t="add"></span></button></p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hCur"></h2>
+    <p class="muted" id="curHelp"></p>
+    <table class="list"><thead><tr><th id="thCode"></th><th data-t="name"></th><th class="num" id="thRate"></th><th id="thSource"></th><th></th></tr></thead><tbody id="curRows"></tbody></table>
+    <p><button type="button" id="addCur">+ <span data-t="add"></span></button>
+       <button type="button" id="btnRates"></button></p>
+    <div class="grid"><div class="wide"><label for="banxicoToken" id="lblToken"></label><input id="banxicoToken" autocomplete="off"></div></div>
+  </div>
+</main>
+<script>
+App.init({ roles: ['owner', 'admin'] }).then(function (cfg) {
+  var $ = App.$, es = App.uiLang() === 'es', L = function (e, s) { return es ? s : e; };
+  var base = cfg.company.currency;
+  var txt = {
+    hLists: L('Drop-down lists', 'Listas desplegables'), listsHelp: L('One option per line.', 'Una opción por línea.'),
+    hTax: L('Tax rates', 'Tasas de impuesto'), thRegion: L('Region', 'Región'), thTaxName: L('Tax name', 'Impuesto'),
+    hCur: L('Currencies and exchange rates', 'Monedas y tipos de cambio'),
+    curHelp: L('Rate = how many ' + base + ' one unit of the currency is worth. Automatic update uses the Bank of Canada (when your default currency is CAD) or Banxico (when it is MXN).',
+      'Tipo de cambio = cuántos ' + base + ' vale una unidad de la moneda. La actualización automática usa Banco de Canadá (si tu moneda es CAD) o Banxico (si es MXN).'),
+    thCode: L('Code', 'Código'), thRate: L('Rate in ' + base, 'Tipo en ' + base), thSource: L('Source and date', 'Fuente y fecha'),
+    btnRates: L('Update rates from central bank', 'Actualizar tipos del banco central'),
+    lblToken: L('Banxico API token (free, from banxico.org.mx/SieAPIRest), needed for MXN', 'Token de la API de Banxico (gratis, en banxico.org.mx/SieAPIRest), necesario para MXN')
+  };
+  Object.keys(txt).forEach(function (k) { $('#' + k).textContent = txt[k]; });
+
+  var LIST_NAMES = {
+    units: L('Units', 'Unidades'), paymentTerms: L('Payment terms', 'Condiciones de pago'), discounts: L('Discounts (%)', 'Descuentos (%)'),
+    advancePayment: L('Advance payment (%)', 'Anticipos (%)'), services: L('Services', 'Servicios'),
+    shippingMethods: L('Shipping methods', 'Métodos de envío'), delivery: L('Delivery', 'Entrega')
+  };
+  $('#lists').innerHTML = Object.keys(LIST_NAMES).map(function (k) {
+    return '<div><label for="l_' + k + '">' + App.esc(LIST_NAMES[k]) + '</label><textarea id="l_' + k + '" rows="6">' + App.esc((cfg.lists[k] || []).join('\n')) + '</textarea></div>';
+  }).join('');
+  $('#banxicoToken').value = cfg.settings.banxicoToken || '';
+
+  function rowTax(t) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><input class="r"></td><td><input class="n"></td><td><input class="v" type="number" step="0.01" style="text-align:right"></td><td><button class="link">x</button></td>';
+    $('.r', tr).value = t.region || ''; $('.n', tr).value = t.taxName || ''; $('.v', tr).value = t.rate === undefined ? '' : t.rate;
+    $('button', tr).onclick = function () { tr.remove(); };
+    $('#taxRows').appendChild(tr);
+  }
+  function rowCur(c) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><input class="c" maxlength="3" style="text-transform:uppercase;width:80px"></td><td><input class="n"></td>' +
+      '<td><input class="v" type="number" step="any" style="text-align:right"></td><td class="muted s"></td><td><button class="link">x</button></td>';
+    $('.c', tr).value = c.code || ''; $('.n', tr).value = c.name || ''; $('.v', tr).value = c.rate === undefined ? '' : c.rate;
+    $('.s', tr).textContent = [c.source, c.updated].filter(Boolean).join(' / ');
+    $('button', tr).onclick = function () { tr.remove(); };
+    $('#curRows').appendChild(tr);
+  }
+  function drawTables(c) {
+    $('#taxRows').innerHTML = ''; $('#curRows').innerHTML = '';
+    c.taxRates.forEach(rowTax); c.currencies.forEach(rowCur);
+  }
+  drawTables(cfg);
+  $('#addTax').onclick = function () { rowTax({}); };
+  $('#addCur').onclick = function () { rowCur({}); };
+
+  function collect() {
+    var lists = {};
+    Object.keys(LIST_NAMES).forEach(function (k) { lists[k] = $('#l_' + k).value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); });
+    var taxRates = App.$$('#taxRows tr').map(function (tr) { return { region: $('.r', tr).value.trim(), taxName: $('.n', tr).value.trim(), rate: $('.v', tr).value }; })
+      .filter(function (t) { return t.taxName; });
+    var currencies = App.$$('#curRows tr').map(function (tr) {
+      var code = $('.c', tr).value.trim().toUpperCase(), old = cfg.currencies.filter(function (x) { return x.code === code; })[0] || {};
+      var rate = $('.v', tr).value;
+      return { code: code, name: $('.n', tr).value.trim(), rate: rate, source: String(old.rate) === String(rate) ? old.source : 'manual', updated: String(old.rate) === String(rate) ? old.updated : Engine.isoDate(new Date()) };
+    }).filter(function (c) { return c.code; });
+    return { company: cfg.company, lists: lists, taxRates: taxRates, currencies: currencies, settings: { banxicoToken: $('#banxicoToken').value.trim() } };
+  }
+  function save() {
+    return API.call('saveCompany', collect()).then(function (res) { cfg = res; drawTables(res); App.toast(App.t('saved')); return res; });
+  }
+  $('#btnSave').onclick = function () { save().catch(App.fail); };
+  $('#btnRates').onclick = function () {
+    var btn = this; btn.disabled = true;
+    save().then(function () { return API.call('updateRates'); }).then(function (r) {
+      var n = Object.keys(r.updated).length;
+      App.toast(L('Updated: ', 'Actualizados: ') + n + (r.notes.length ? ' / ' + r.notes.join('; ') : ''), r.notes.length && !n ? 'error' : 'ok');
+      return API.call('getCompany');
+    }).then(function (res) { cfg = res; drawTables(res); }).catch(App.fail).then(function () { btn.disabled = false; });
+  };
+});
+</script>
+</body>
+</html>

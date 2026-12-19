@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<main>
+  <div class="toolbar"><h1 style="margin:0" data-t="settings"></h1><span class="spacer"></span>
+    <a class="btn" id="preview" target="_blank" hidden></a>
+    <button class="primary" id="btnSave" data-t="save"></button></div>
+  <p class="card" id="welcome" hidden></p>
+  <div class="card" id="planCard" hidden>
+    <div class="grid"><div><label for="plan" id="lblPlan"></label><select id="plan"><option value="free"></option><option value="paid"></option><option value="guest"></option></select></div>
+      <div class="wide muted" id="planHelp"></div></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hIdentity"></h2>
+    <div class="grid">
+      <div><label for="name">Name / Nombre comercial</label><input id="name"></div>
+      <div><label for="legalName">Legal name / Razón social</label><input id="legalName"></div>
+      <div><label for="taxId">Tax ID / RFC</label><input id="taxId"></div>
+      <div><label for="phone">Phone / Teléfono</label><input id="phone"></div>
+      <div><label for="email">Email / Correo</label><input id="email"></div>
+      <div><label for="website">Website / Sitio web</label><input id="website"></div>
+      <div class="wide"><label for="address">Address / Dirección</label><textarea id="address"></textarea></div>
+      <div class="wide"><label for="slogan">Slogan</label><input id="slogan"></div>
+    </div>
+  </div>
+
+  <div class="card" id="logoCard">
+    <h2 style="margin-top:0">Logo</h2>
+    <div class="grid">
+      <div class="wide" style="display:flex;gap:16px;align-items:center">
+        <img id="logoPrev" alt="" style="max-height:70px;max-width:260px;border:1px solid var(--line);padding:4px;border-radius:6px" hidden>
+        <span class="muted" id="noLogo">-</span>
+      </div>
+      <div><label for="logoFile" id="lblUpload"></label><input type="file" id="logoFile" accept="image/*"></div>
+      <div class="wide"><label for="logoUrl" id="lblUrl"></label><input id="logoUrl" placeholder="https://..."></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hLook"></h2>
+    <div class="grid">
+      <div class="custom"><label for="primaryColor" id="lblPrimary"></label><input type="color" id="primaryColor"></div>
+      <div class="custom"><label for="accentColor" id="lblAccent"></label><input type="color" id="accentColor"></div>
+      <div class="custom"><label for="font" id="lblFont"></label><select id="font">
+        <option value="'Courier New', Courier, monospace">Courier New</option>
+        <option value="Arial, Helvetica, sans-serif">Arial</option>
+        <option value="Calibri, Carlito, sans-serif">Calibri</option>
+        <option value="Georgia, serif">Georgia</option>
+        <option value="'Times New Roman', Times, serif">Times New Roman</option>
+        <option value="Verdana, sans-serif">Verdana</option></select></div>
+      <div><label for="paperSize" id="lblPaper"></label><select id="paperSize"><option>Letter</option><option>A4</option></select></div>
+      <div><label for="language" data-t="language"></label><select id="language"><option value="es">Español</option><option value="en">English</option></select></div>
+      <div><label for="currency" id="lblCurrency"></label><input id="currency" maxlength="3" style="text-transform:uppercase"></div>
+      <div class="wide"><label for="footer" id="lblFooter"></label><input id="footer"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hNumbering"></h2>
+    <p class="muted" id="numHelp"></p>
+    <div class="grid">
+      <div><label for="quotePattern" id="lblQP"></label><input id="quotePattern"><div class="muted" id="qpPrev"></div></div>
+      <div><label for="invoicePattern" id="lblIP"></label><input id="invoicePattern"><div class="muted" id="ipPrev"></div></div>
+      <div><label for="counterReset" id="lblReset"></label><select id="counterReset"><option value="never"></option><option value="yearly"></option></select></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hDefaults"></h2>
+    <div class="grid">
+      <div><label for="validityDays" id="lblValidity"></label><input type="number" id="validityDays" min="0"></div>
+      <div><label for="invoiceDueDays" id="lblDue"></label><input type="number" id="invoiceDueDays" min="0"></div>
+      <div><label for="leadTime" id="lblLead"></label><input id="leadTime"></div>
+      <div><label for="taxMode" id="lblTaxMode"></label><select id="taxMode"><option value="afterDiscount"></option><option value="beforeDiscount"></option></select></div>
+      <div><label for="noTaxText" id="lblNoTax"></label><input id="noTaxText"></div>
+      <div><label for="amountWordsStyle" id="lblWords"></label><select id="amountWordsStyle"><option value="words"></option><option value="fraction"></option></select></div>
+      <div class="wide"><label for="defaultNotes" id="lblNotes"></label><textarea id="defaultNotes"></textarea></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hPayments"></h2>
+    <div class="grid">
+      <div class="wide"><label class="check"><input type="checkbox" id="showPaymentButton"> <span id="lblShowPay"></span></label></div>
+      <div><label for="paymentLabel" id="lblPayLabel"></label><input id="paymentLabel"></div>
+      <div class="wide"><label for="paymentLink" id="lblPayLink"></label><input id="paymentLink" placeholder="https://..."></div>
+      <div class="wide"><label for="bankDetails" id="lblBank"></label><textarea id="bankDetails"></textarea></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="hFields"></h2>
+    <table class="list">
+      <thead><tr><th id="thShow"></th><th id="thField"></th><th>Label EN</th><th>Etiqueta ES</th></tr></thead>
+      <tbody id="fieldRows"></tbody>
+    </table>
+  </div>
+</main>
+<script>
+App.init({ roles: ['owner', 'admin'] }).then(function (cfg) {
+  var $ = App.$, es = App.uiLang() === 'es', c = cfg.company, s = cfg.settings;
+  var L = function (e, sp) { return es ? sp : e; };
+  // labels
+  var labels = {
+    hIdentity: L('Company identity', 'Datos de la empresa'), hLook: L('Look and language', 'Apariencia e idioma'),
+    hNumbering: L('Numbering', 'Folios'), hDefaults: L('Defaults', 'Valores predeterminados'), hPayments: L('Payments', 'Pagos'),
+    hFields: L('Fields on the quote', 'Campos de la cotización'), thShow: L('Show', 'Mostrar'), thField: L('Field', 'Campo'),
+    lblUpload: L('Upload a logo (saved to Google Drive)', 'Subir logo (se guarda en Google Drive)'),
+    lblUrl: L('Or paste a link to an image already online', 'O pega el enlace de una imagen en línea'),
+    lblPrimary: L('Primary color (header line, menu)', 'Color principal (línea de encabezado, menú)'),
+    lblAccent: L('Accent color (document number, highlights)', 'Color de acento (folio, resaltados)'),
+    lblFont: L('Document font', 'Fuente del documento'), lblPaper: L('Paper size', 'Tamaño de papel'),
+    lblCurrency: L('Default currency (3 letters)', 'Moneda predeterminada (3 letras)'), lblFooter: L('Footer message', 'Mensaje al pie'),
+    numHelp: L('Placeholders: {####} counter, {YY} or {YYYY} year, {MM} month, {REV} revision, {USER} salesperson initials.',
+      'Comodines: {####} consecutivo, {YY} o {YYYY} año, {MM} mes, {REV} revisión, {USER} iniciales del vendedor.'),
+    lblQP: L('Quote number pattern', 'Formato de folio de cotización'), lblIP: L('Invoice number pattern', 'Formato de folio de factura'),
+    lblReset: L('Restart counters', 'Reiniciar consecutivos'),
+    lblValidity: L('Quote valid for (days)', 'Vigencia de cotización (días)'), lblDue: L('Invoice due in (days)', 'Vencimiento de factura (días)'),
+    lblLead: L('Default lead time', 'Tiempo de entrega predeterminado'), lblTaxMode: L('Tax is calculated', 'El impuesto se calcula'),
+    lblNoTax: L('Text when no tax applies', 'Texto cuando no hay impuesto'),
+    lblWords: L('Cents in the amount in words', 'Centavos en el total con letra'), lblNotes: L('Default notes and restrictions', 'Notas y restricciones predeterminadas'),
+    lblShowPay: L('Show a payment button on quotes and invoices', 'Mostrar botón de pago en cotizaciones y facturas'),
+    lblPayLabel: L('Button text', 'Texto del botón'), lblPayLink: L('Payment link', 'Enlace de pago'),
+    lblBank: L('Bank or payment details printed on documents', 'Datos bancarios o de pago impresos en documentos')
+  };
+  Object.keys(labels).forEach(function (k) { $('#' + k).textContent = labels[k]; });
+  $('#counterReset').options[0].textContent = L('Never', 'Nunca'); $('#counterReset').options[1].textContent = L('Every year', 'Cada año');
+  $('#amountWordsStyle').options[0].textContent = L('In words: and Seventy Two Cents', 'Con letra: CON SETENTA Y DOS CENTAVOS');
+  $('#amountWordsStyle').options[1].textContent = L('As fraction: 72/100', 'Como fracción: 72/100 MXN');
+  $('#taxMode').options[0].textContent = L('After discount', 'Después del descuento'); $('#taxMode').options[1].textContent = L('Before discount', 'Antes del descuento');
+  if (App.qs('welcome')) { $('#welcome').hidden = false; $('#welcome').textContent = L('Welcome. Fill in your company details once; every quote will use them.', 'Bienvenido. Captura los datos de tu empresa una sola vez; todas las cotizaciones los usarán.'); }
+
+  // plan and guest limits
+  var sess = API.Session.get();
+  if (sess.role === 'owner' && !sess.guest) {
+    $('#planCard').hidden = false;
+    $('#lblPlan').textContent = L('Plan', 'Plan');
+    $('#plan').options[0].textContent = L('Registered, free', 'Registrado, gratis');
+    $('#plan').options[1].textContent = L('Paid', 'De pago');
+    $('#plan').options[2].textContent = L('Not registered (directory branding)', 'Sin registro (marca del directorio)');
+    $('#plan').value = c.plan || 'free';
+    $('#planHelp').textContent = L('Only the platform owner can change the plan.', 'Solo el dueño de la plataforma puede cambiar el plan.');
+  }
+  if (sess.guest) {
+    $('#logoCard').hidden = true;
+    App.$$('.custom').forEach(function (el) { el.hidden = true; });
+    $('#welcome').hidden = false;
+    $('#welcome').innerHTML = App.esc(L('Logo, colors and fonts are available when you sign in. Your free account keeps your quotes online.',
+      'El logo, colores y fuentes están disponibles al iniciar sesión. Tu cuenta gratuita guarda tus cotizaciones en línea.'));
+  }
+
+  // values
+  var CO = ['name', 'legalName', 'taxId', 'phone', 'email', 'website', 'address', 'slogan', 'logoUrl', 'primaryColor', 'accentColor', 'font', 'language', 'currency', 'footer'];
+  var ST = ['amountWordsStyle', 'quotePattern', 'invoicePattern', 'counterReset', 'validityDays', 'invoiceDueDays', 'leadTime', 'taxMode', 'noTaxText', 'defaultNotes', 'paymentLabel', 'paymentLink', 'bankDetails', 'paperSize'];
+  CO.forEach(function (k) { if (c[k] !== undefined && c[k] !== '') $('#' + k).value = c[k]; });
+  if (!c.primaryColor) $('#primaryColor').value = '#1f3a5f';
+  if (!c.accentColor) $('#accentColor').value = '#c0392b';
+  ST.forEach(function (k) { $('#' + k).value = s[k] === undefined ? '' : s[k]; });
+  $('#showPaymentButton').checked = !!s.showPaymentButton;
+
+  function showLogo(url) { $('#logoPrev').hidden = !url; $('#noLogo').hidden = !!url; if (url) $('#logoPrev').src = url; }
+  showLogo(c.logoUrl);
+  $('#logoUrl').oninput = function () { showLogo(this.value.trim()); };
+  $('#logoFile').onchange = function () {
+    var file = this.files[0]; if (!file) return;
+    App.readImage(file, 600).then(function (dataUrl) {
+      return API.call('uploadLogo', { dataUrl: dataUrl, name: ($('#name').value || 'logo').replace(/[^\w-]+/g, '_') });
+    }).then(function (r) { $('#logoUrl').value = r.url; showLogo(r.url); App.toast(L('Logo uploaded. Save to keep it.', 'Logo subido. Guarda para conservarlo.')); })
+      .catch(App.fail);
+  };
+
+  function preview() {
+    var d = Engine.isoDate(new Date()), ini = API.Session.get().initials || 'YD';
+    var qp = $('#quotePattern').value, base = Engine.baseNumber(qp, 1, d, ini);
+    $('#qpPrev').textContent = L('Example: ', 'Ejemplo: ') + Engine.displayQuoteNo({ quotePattern: qp }, { quoteNo: base, rev: 0 });
+    $('#ipPrev').textContent = L('Example: ', 'Ejemplo: ') + Engine.formatNumber($('#invoicePattern').value, 1, d, 0, ini);
+  }
+  $('#quotePattern').oninput = preview; $('#invoicePattern').oninput = preview; preview();
+
+  // field visibility and labels
+  $('#fieldRows').innerHTML = Engine.HEADER_FIELDS.map(function (k) {
+    var f = (s.fields || {})[k] || {}, lab = f.label || {};
+    var locked = ['date', 'salesperson'].indexOf(k) >= 0;
+    return '<tr data-k="' + k + '"><td><input type="checkbox" class="fs"' + (App.fieldShown(s, k) ? ' checked' : '') + (locked ? ' disabled checked' : '') + '></td>' +
+      '<td>' + App.esc(App.FIELD_LABELS[k][es ? 'es' : 'en']) + '</td>' +
+      '<td><input class="fen" value="' + App.esc(lab.en || '') + '" placeholder="' + App.esc(App.FIELD_LABELS[k].en) + '"></td>' +
+      '<td><input class="fes" value="' + App.esc(lab.es || '') + '" placeholder="' + App.esc(App.FIELD_LABELS[k].es) + '"></td></tr>';
+  }).join('');
+
+  $('#btnSave').onclick = function () {
+    var company = { id: c.id, plan: sess.role === 'owner' && !sess.guest ? $('#plan').value : c.plan };
+    CO.forEach(function (k) { company[k] = $('#' + k).value.trim(); });
+    company.currency = company.currency.toUpperCase();
+    var settings = {};
+    ST.forEach(function (k) { settings[k] = $('#' + k).value; });
+    settings.validityDays = Number(settings.validityDays) || 0; settings.invoiceDueDays = Number(settings.invoiceDueDays) || 0;
+    settings.showPaymentButton = $('#showPaymentButton').checked;
+    settings.fields = {};
+    App.$$('#fieldRows tr').forEach(function (tr) {
+      var label = {}; if ($('.fen', tr).value.trim()) label.en = $('.fen', tr).value.trim(); if ($('.fes', tr).value.trim()) label.es = $('.fes', tr).value.trim();
+      settings.fields[tr.dataset.k] = { show: $('.fs', tr).checked, label: label };
+    });
+    // make sure the default currency exists in the currency list
+    var currencies = cfg.currencies.some(function (x) { return x.code === company.currency; }) ? null
+      : cfg.currencies.concat([{ code: company.currency, name: company.currency, rate: 1, source: '', updated: '' }]);
+    var p = { company: company, settings: settings };
+    if (currencies) p.currencies = currencies;
+    API.call('saveCompany', p).then(function (res) {
+      App.applyTheme(res.company);
+      API.Session.patch({ companyName: res.company.name, language: res.company.language });
+      App.toast(App.t('saved'));
+      $('#preview').hidden = true;
+    }).catch(App.fail);
+  };
+});
+</script>
+</body>
+</html>

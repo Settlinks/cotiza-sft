@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Products</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<main>
+  <h1 data-t="products"></h1>
+  <div class="card">
+    <h2 style="margin-top:0" id="formTitle"></h2>
+    <form id="form" class="grid"></form>
+    <datalist id="units"></datalist>
+  </div>
+  <div class="toolbar"><input id="q" style="max-width:260px"></div>
+  <table class="list"><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table>
+</main>
+<script>
+App.init().then(function (cfg) {
+  var es = App.uiLang() === 'es';
+  document.getElementById('units').innerHTML = cfg.lists.units.map(function (u) { return '<option value="' + App.esc(u) + '">'; }).join('');
+  App.crud({ table: 'Products', key: 'sku', listCols: ['sku', 'description', 'unit', 'price'], columns: [
+    { k: 'sku', label: es ? 'Clave / SKU (vacío = automática)' : 'SKU (blank = automatic)' },
+    { k: 'unit', label: App.t('unit'), list: 'units' },
+    { k: 'price', label: App.t('unitCost'), type: 'number', step: '0.01' },
+    { k: 'description', label: App.t('description'), type: 'textarea', wide: true }
+  ] });
+});
+</script>
+</body>
+</html>

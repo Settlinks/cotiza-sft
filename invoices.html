@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoices</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<main>
+  <h1 data-t="invoices"></h1>
+  <p class="muted" id="hint"></p>
+  <div class="toolbar">
+    <input id="q" style="max-width:260px">
+    <select id="st" style="max-width:180px"></select>
+  </div>
+  <table class="list">
+    <thead><tr><th data-t="number"></th><th data-t="date"></th><th data-t="dueDate"></th><th data-t="client"></th>
+      <th class="num" data-t="total"></th><th class="num" data-t="balance"></th><th data-t="status"></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="muted" data-t="loading"></td></tr></tbody>
+  </table>
+</main>
+<script>
+App.init().then(function () {
+  var $ = App.$, all = [], lang = App.uiLang();
+  $('#hint').textContent = lang === 'es' ? 'Las facturas se crean desde una cotización aceptada.' : 'Invoices are created from an accepted quote.';
+  $('#q').placeholder = App.t('search');
+  $('#st').innerHTML = '<option value="">' + App.t('all') + '</option>' + Engine.INVOICE_STATUSES.map(function (s) { return '<option>' + s + '</option>'; }).join('');
+  var today = Engine.isoDate(new Date());
+  function draw() {
+    var term = $('#q').value.toLowerCase(), st = $('#st').value;
+    var rows = all.filter(function (r) { return (!st || r.status === st) && (!term || (r.invoiceNo + ' ' + r.clientName + ' ' + r.quoteNo).toLowerCase().indexOf(term) >= 0); });
+    $('#rows').innerHTML = rows.length ? rows.map(function (r) {
+      var overdue = r.status !== 'Paid' && r.status !== 'Cancelled' && r.dueDate && r.dueDate < today;
+      return '<tr class="click" data-no="' + App.esc(r.invoiceNo) + '"><td>' + App.esc(r.invoiceNo) + '</td><td>' + App.fmtDate(r.date, lang) +
+        '</td><td' + (overdue ? ' style="color:#a12a1f;font-weight:600"' : '') + '>' + App.fmtDate(r.dueDate, lang) + '</td><td>' + App.esc(r.clientName) +
+        '</td><td class="num">' + App.money(r.total, r.currency, lang) + '</td><td class="num">' + App.money(r.balance, r.currency, lang) + '</td><td>' + App.statusBadge(r.status) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="muted">' + App.t('none') + '</td></tr>';
+    App.$$('#rows tr.click').forEach(function (tr) { tr.onclick = function () { location.href = 'invoice?no=' + encodeURIComponent(tr.dataset.no); }; });
+  }
+  $('#q').oninput = draw; $('#st').onchange = draw;
+  API.call('listInvoices').then(function (r) { all = r; draw(); }).catch(App.fail);
+});
+</script>
+</body>
+</html>

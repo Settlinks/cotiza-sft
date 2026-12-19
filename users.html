@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Users</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<main>
+  <h1 data-t="users"></h1>
+  <div class="card">
+    <h2 style="margin-top:0" id="formTitle"></h2>
+    <p class="muted" id="help"></p>
+    <form id="form" class="grid">
+      <div><label for="email">Google email</label><input id="email" type="email" required></div>
+      <div><label for="name" data-t="name"></label><input id="name"></div>
+      <div><label for="initials" id="lblInitials"></label><input id="initials" maxlength="4"></div>
+      <div><label for="role" data-t="role"></label><select id="role"></select></div>
+      <div class="wide" id="companiesBox"><label id="lblCompanies"></label><div id="companies" class="grid"></div></div>
+      <div class="wide"><label class="check"><input type="checkbox" id="active" checked> <span id="lblActive"></span></label></div>
+      <div class="wide"><button class="primary" type="submit" data-t="save"></button> <button type="button" id="clear" data-t="cancel"></button></div>
+    </form>
+  </div>
+  <div class="toolbar"><input id="q" style="max-width:260px"><select id="roleF" style="max-width:200px"></select><span class="spacer"></span><span class="muted" id="count"></span></div>
+  <table class="list"><thead><tr><th>Email</th><th data-t="name"></th><th id="thBiz"></th><th data-t="phone"></th><th data-t="role"></th><th id="thCos"></th><th id="thLast"></th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</main>
+<script>
+App.init({ roles: ['owner', 'admin'] }).then(function () {
+  var $ = App.$, es = App.uiLang() === 'es', L = function (e, s) { return es ? s : e; }, me = API.Session.get();
+  var users = [], companies = [];
+  $('#help').textContent = L('People sign in with this Google account. Owners see every company; admins and sales see only the companies checked.',
+    'Cada persona entra con esta cuenta de Google. El dueño ve todas las empresas; administradores y vendedores solo las marcadas.');
+  $('#lblInitials').textContent = L('Initials (for {USER} in numbers)', 'Iniciales (para {USER} en folios)');
+  $('#lblCompanies').textContent = L('Companies', 'Empresas'); $('#thCos').textContent = L('Companies', 'Empresas');
+  $('#lblActive').textContent = L('Active', 'Activo');
+  var ROLE_NAMES = { owner: L('Owner', 'Dueño'), admin: L('Admin', 'Administrador'), sales: L('Sales', 'Ventas'), guest: L('Not registered', 'Sin registro') };
+  $('#thBiz').textContent = L('Business', 'Negocio'); $('#thLast').textContent = L('Last login', 'Último acceso');
+  $('#q').placeholder = App.t('search');
+  $('#roleF').innerHTML = '<option value="">' + L('All roles', 'Todos los roles') + '</option>' + ['owner', 'admin', 'sales', 'guest'].map(function (r) { return '<option value="' + r + '">' + ROLE_NAMES[r] + '</option>'; }).join('');
+  $('#q').oninput = function () { draw(); }; $('#roleF').onchange = function () { draw(); };
+  $('#role').innerHTML = Engine.ROLES.filter(function (r) { return me.role === 'owner' || r !== 'owner'; })
+    .map(function (r) { return '<option value="' + r + '">' + ROLE_NAMES[r] + '</option>'; }).join('');
+  $('#companiesBox').hidden = me.role !== 'owner';
+  $('#role').onchange = function () { $('#companiesBox').hidden = me.role !== 'owner' || this.value === 'owner'; };
+
+  function fill(u) {
+    $('#formTitle').textContent = u ? App.t('edit') : App.t('add');
+    $('#email').value = u ? u.email : ''; $('#email').readOnly = !!u;
+    $('#name').value = u ? u.name : ''; $('#initials').value = u ? u.initials : '';
+    $('#role').value = u ? u.role : 'sales'; $('#active').checked = !u || String(u.active) !== 'false';
+    var ids = u ? String(u.companyIds).split(',') : [me.companyId];
+    App.$$('#companies input').forEach(function (cb) { cb.checked = ids.indexOf(cb.value) >= 0; });
+    $('#role').onchange();
+  }
+  function draw() {
+    var names = {}; companies.forEach(function (c) { names[c.id] = c.name; });
+    var term = $('#q').value.toLowerCase(), rf = $('#roleF').value;
+    var list = users.filter(function (u) { return (!rf || u.role === rf) && (!term || JSON.stringify(u).toLowerCase().indexOf(term) >= 0); });
+    $('#count').textContent = list.length + ' / ' + users.length;
+    $('#rows').innerHTML = list.map(function (u) { var i = users.indexOf(u);
+      var cos = u.role === 'owner' ? L('All', 'Todas') : String(u.companyIds).split(',').filter(Boolean).map(function (id) { return names[id] || id; }).join(', ');
+      var shownEmail = u.role === 'guest' ? (u.contactEmail || '-') : u.email;
+      return '<tr><td>' + App.esc(shownEmail) + (String(u.active) === 'false' ? ' <span class="badge red">off</span>' : '') + '</td><td>' + App.esc(u.name) + '</td><td>' + App.esc(u.business) +
+        '</td><td>' + App.esc(u.phone) + '</td><td>' + App.esc(ROLE_NAMES[u.role] || u.role) + '</td><td>' + App.esc(cos) + '</td><td>' + App.esc(String(u.lastLogin || '').slice(0, 16).replace('T', ' ')) +
+        '</td><td class="num">' + (u.role === 'guest' ? '' : '<button class="link" data-e="' + i + '">' + App.t('edit') + '</button> &nbsp; ') +
+        (u.email === me.email ? '' : '<button class="link" data-d="' + i + '">' + App.t('del') + '</button>') + '</td></tr>';
+    }).join('');
+    App.$$('[data-e]').forEach(function (b) { b.onclick = function () { fill(users[b.dataset.e]); }; });
+    App.$$('[data-d]').forEach(function (b) {
+      b.onclick = function () { if (confirm(App.t('confirmDelete'))) API.call('deleteUser', { email: users[b.dataset.d].email }).then(load).catch(App.fail); };
+    });
+  }
+  function load() {
+    return Promise.all([API.call('listUsers'), API.call('whoami')]).then(function (r) {
+      users = r[0]; companies = r[1].companies;
+      $('#companies').innerHTML = companies.map(function (c) { return '<label class="check"><input type="checkbox" value="' + App.esc(c.id) + '"> ' + App.esc(c.name) + '</label>'; }).join('');
+      draw(); fill(null);
+    }).catch(App.fail);
+  }
+  $('#clear').onclick = function () { fill(null); };
+  $('#form').onsubmit = function (e) {
+    e.preventDefault();
+    var ids = App.$$('#companies input').filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.value; });
+    API.call('saveUser', { user: { email: $('#email').value, name: $('#name').value, initials: $('#initials').value.toUpperCase(),
+      role: $('#role').value, companyIds: ids.join(','), active: String($('#active').checked) } })
+      .then(function () { App.toast(App.t('saved')); load(); }).catch(App.fail);
+  };
+  load();
+});
+</script>
+</body>
+</html>

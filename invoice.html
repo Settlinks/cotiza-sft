@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<main>
+  <div class="toolbar">
+    <h1 id="title" style="margin:0"></h1><span id="badge"></span>
+    <span class="spacer"></span>
+    <button id="btnPrint" class="primary" data-t="print"></button>
+    <button id="btnEmail"></button>
+    <button id="btnCancel" class="danger" hidden></button>
+  </div>
+  <div class="card">
+    <div class="grid">
+      <div><label data-t="client"></label><div id="client"></div></div>
+      <div><label data-t="date"></label><div id="date"></div></div>
+      <div><label for="dueDate" data-t="dueDate"></label><input type="date" id="dueDate"></div>
+      <div><label data-t="quoteRef"></label><div id="quoteRef"></div></div>
+      <div class="wide"><label for="notes" data-t="notes"></label><textarea id="notes"></textarea></div>
+    </div>
+    <p><button id="btnSave" data-t="save"></button></p>
+  </div>
+
+  <div class="card">
+    <table class="list">
+      <thead><tr><th data-t="line"></th><th data-t="description"></th><th class="num" data-t="unitCost"></th><th class="num" data-t="quantity"></th><th data-t="unit"></th><th class="num" data-t="amount"></th></tr></thead>
+      <tbody id="lines"></tbody>
+    </table>
+    <div class="totals" id="totals" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0" data-t="payments"></h2>
+    <table class="list"><thead><tr><th data-t="date"></th><th class="num" data-t="amount"></th><th data-t="method"></th><th data-t="note"></th></tr></thead>
+      <tbody id="pays"></tbody></table>
+    <form id="payForm" class="grid" style="margin-top:12px">
+      <div><label for="pDate" data-t="date"></label><input type="date" id="pDate" required></div>
+      <div><label for="pAmount" data-t="amount"></label><input type="number" step="0.01" min="0.01" id="pAmount" required></div>
+      <div><label for="pMethod" data-t="method"></label><input id="pMethod" list="terms"></div>
+      <div><label for="pNote" data-t="note"></label><input id="pNote"></div>
+      <div><button class="primary" type="submit" id="btnPay"></button></div>
+    </form>
+    <datalist id="terms"></datalist>
+  </div>
+</main>
+<script>
+App.init().then(function (cfg) {
+  var $ = App.$, lang = App.uiLang(), inv = null, role = API.Session.get().role;
+  $('#btnPay').textContent = lang === 'es' ? 'Registrar pago' : 'Record payment';
+  $('#btnCancel').textContent = lang === 'es' ? 'Cancelar factura' : 'Cancel invoice';
+  $('#btnEmail').textContent = lang === 'es' ? 'Enviar por correo' : 'Email';
+  $('#btnEmail').onclick = function () { App.emailDialog('invoice', inv.invoiceNo, '', cfg); };
+  $('#terms').innerHTML = cfg.lists.paymentTerms.map(function (v) { return '<option value="' + App.esc(v) + '">'; }).join('');
+  $('#pDate').value = Engine.isoDate(new Date());
+
+  function show(i) {
+    inv = i; var cur = i.currency;
+    $('#title').textContent = App.t('invoice') + ' ' + i.invoiceNo; document.title = $('#title').textContent;
+    $('#badge').innerHTML = App.statusBadge(i.status);
+    $('#client').textContent = i.clientName; $('#date').textContent = App.fmtDate(i.date, lang);
+    $('#dueDate').value = i.dueDate || ''; $('#notes').value = i.notes || '';
+    $('#quoteRef').innerHTML = i.quoteNo ? App.esc(i.quoteNo) : '-';
+    $('#lines').innerHTML = i.lines.map(function (l) {
+      return '<tr><td>' + l.line + '</td><td style="white-space:pre-line">' + App.esc(l.description) + '</td><td class="num">' + App.money(l.unitCost, cur, lang) +
+        '</td><td class="num">' + App.esc(l.qty) + '</td><td>' + App.esc(l.unit) + '</td><td class="num">' + App.money(l.amount, cur, lang) + '</td></tr>';
+    }).join('');
+    $('#totals').innerHTML =
+      '<div><span>' + App.t('subtotal') + '</span><span>' + App.money(i.subtotal, cur, lang) + '</span></div>' +
+      '<div><span>' + App.t('discount') + '</span><span>' + App.money(-i.discount, cur, lang) + '</span></div>' +
+      '<div><span>' + App.esc(i.taxName || App.t('noTax')) + (i.taxName ? ' ' + i.taxRate + '%' : '') + '</span><span>' + App.money(i.tax, cur, lang) + '</span></div>' +
+      '<div class="grand"><span>' + App.t('total') + '</span><span>' + App.money(i.total, cur, lang) + '</span></div>' +
+      '<div><span>' + App.t('paid') + '</span><span>' + App.money(i.paid, cur, lang) + '</span></div>' +
+      '<div class="grand"><span>' + App.t('balance') + '</span><span>' + App.money(i.balance, cur, lang) + '</span></div>';
+    $('#pays').innerHTML = i.payments.length ? i.payments.map(function (p) {
+      return '<tr><td>' + App.fmtDate(p.date, lang) + '</td><td class="num">' + App.money(p.amount, cur, lang) + '</td><td>' + App.esc(p.method) + '</td><td>' + App.esc(p.note) + '</td></tr>';
+    }).join('') : '<tr><td colspan="4" class="muted">' + App.t('none') + '</td></tr>';
+    var closed = i.status === 'Paid' || i.status === 'Cancelled';
+    $('#payForm').hidden = closed;
+    $('#pAmount').value = i.balance > 0 ? i.balance : '';
+    $('#btnCancel').hidden = i.status === 'Cancelled' || ['owner', 'admin'].indexOf(role) < 0 || Number(i.paid) > 0;
+  }
+
+  $('#btnSave').onclick = function () {
+    API.call('updateInvoice', { invoiceNo: inv.invoiceNo, dueDate: $('#dueDate').value, notes: $('#notes').value })
+      .then(function (i) { show(i); App.toast(App.t('saved')); }).catch(App.fail);
+  };
+  $('#btnPrint').onclick = function () { window.open('print?type=invoice&no=' + encodeURIComponent(inv.invoiceNo), '_blank'); };
+  $('#btnCancel').onclick = function () {
+    if (!confirm(lang === 'es' ? '¿Cancelar esta factura?' : 'Cancel this invoice?')) return;
+    API.call('updateInvoice', { invoiceNo: inv.invoiceNo, cancel: true }).then(show).catch(App.fail);
+  };
+  $('#payForm').onsubmit = function (e) {
+    e.preventDefault();
+    API.call('addPayment', { invoiceNo: inv.invoiceNo, date: $('#pDate').value, amount: $('#pAmount').value, method: $('#pMethod').value, note: $('#pNote').value })
+      .then(function (i) { show(i); $('#pNote').value = ''; App.toast(App.t('saved')); }).catch(App.fail);
+  };
+  API.call('getInvoice', { invoiceNo: App.qs('no') }).then(show).catch(App.fail);
+});
+</script>
+</body>
+</html>

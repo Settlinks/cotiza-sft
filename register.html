@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+</head>
+<body>
+<div id="hostBanner"></div>
+<div class="center">
+  <div class="card login" style="width:520px">
+    <h1 id="title"></h1>
+    <p class="muted" id="intro"></p>
+
+    <!-- Step 1: identify with Google (or an email in demo mode) -->
+    <section id="step1">
+      <p><b id="s1"></b></p>
+      <div id="googleBox" hidden><div id="gbtn"></div></div>
+      <form id="demoBox" hidden><label for="demoEmail">Email</label><input id="demoEmail" type="email" required>
+        <p><button class="primary" type="submit" id="btnDemo"></button></p></form>
+    </section>
+
+    <!-- Step 2: contact and business details -->
+    <form id="step2" class="grid two" hidden>
+      <div class="wide"><b id="s2"></b> <span class="muted" id="who"></span></div>
+      <div class="wide"><label for="name" id="lblName"></label><input id="name" required autocomplete="name"></div>
+      <div class="wide"><label for="business" id="lblBusiness"></label><input id="business" required autocomplete="organization"></div>
+      <div><label for="phone" id="lblPhone"></label><input id="phone" type="tel" required autocomplete="tel"></div>
+      <div><label for="contactEmail" id="lblEmail"></label><input id="contactEmail" type="email" autocomplete="email"></div>
+      <div><label for="city" id="lblCity"></label><input id="city" autocomplete="address-level2"></div>
+      <div><label for="website" id="lblWeb"></label><input id="website" placeholder="www.example.com"></div>
+      <div><label for="language" id="lblLang"></label><select id="language"><option value="es">Español</option><option value="en">English</option></select></div>
+      <div><label for="currency" id="lblCur"></label><select id="currency"><option>MXN</option><option>USD</option><option>CAD</option><option>EUR</option></select></div>
+      <div class="wide muted" id="guestNote" hidden></div>
+      <div class="wide"><label class="check"><input type="checkbox" id="agree" required> <span id="lblAgree"></span></label></div>
+      <div class="wide"><button class="primary" type="submit" style="width:100%" id="btnRegister"></button></div>
+    </form>
+    <p><a href="./" id="lnkBack"></a></p>
+  </div>
+</div>
+<script>
+(function () {
+  var cfg = window.QS_CONFIG, $ = App.$;
+  var es = App.uiLang() === 'es', L = function (e, s) { return es ? s : e; };
+  var corner = document.createElement('div'); corner.className = 'lang-corner'; corner.appendChild(App.langToggle()); document.body.appendChild(corner);
+  document.documentElement.lang = App.uiLang();
+  var txt = {
+    title: L('Register for free', 'Regístrate gratis'),
+    intro: L('Registered businesses print and email quotes with their own logo and branding, and keep their quotes online.',
+      'Los negocios registrados imprimen y envían cotizaciones por correo con su propio logo y marca, y conservan sus cotizaciones en línea.'),
+    s1: L('1. Sign in with your Google account', '1. Inicia sesión con tu cuenta de Google'),
+    btnDemo: L('Continue (demo)', 'Continuar (demo)'),
+    s2: L('2. Your contact and business details', '2. Tus datos de contacto y negocio'),
+    lblName: L('Full name', 'Nombre completo'), lblBusiness: L('Business name', 'Nombre del negocio'), lblPhone: L('Phone / WhatsApp', 'Teléfono / WhatsApp'),
+    lblEmail: L('Contact email', 'Correo de contacto'), lblCity: L('City', 'Ciudad'), lblWeb: L('Website (optional)', 'Sitio web (opcional)'),
+    lblLang: L('Quote language', 'Idioma de cotizaciones'), lblCur: L('Currency', 'Moneda'),
+    lblAgree: L('I agree that my contact details are saved to provide this service and to contact me about it.',
+      'Acepto que se guarden mis datos de contacto para darme este servicio y contactarme sobre él.'),
+    btnRegister: L('Create my account', 'Crear mi cuenta'), lnkBack: L('Back to sign in', 'Volver a iniciar sesión')
+  };
+  Object.keys(txt).forEach(function (k) { $('#' + k).textContent = txt[k]; });
+  if (window.Brand && Brand.ok) $('#hostBanner').innerHTML = Brand.banner(es ? 'es' : 'en').replace(/<a class="btn primary"[^>]*>.*?<\/a>/, '');
+  if (API.guestKey(false)) {
+    $('#guestNote').hidden = false;
+    $('#guestNote').textContent = L('The quotes you made without registering on this browser will move to your new account.',
+      'Las cotizaciones que hiciste sin registro en este navegador pasarán a tu nueva cuenta.');
+  }
+
+  function step2(email, name) {
+    $('#step1').hidden = true; $('#step2').hidden = false;
+    $('#who').textContent = email;
+    $('#name').value = name || ''; $('#contactEmail').value = email;
+  }
+  function decodeJwt(tok) {
+    var b = tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(b))));
+  }
+
+  var s = API.Session.get();
+  if (s && s.email && !s.guest) step2(s.email, s.name);
+  else if (cfg.mode === 'google') {
+    $('#googleBox').hidden = false;
+    var sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = function () {
+      google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: function (resp) {
+        var info = decodeJwt(resp.credential);
+        API.Session.set({ email: String(info.email).toLowerCase(), name: info.name, idToken: resp.credential });
+        step2(String(info.email).toLowerCase(), info.name);
+      } });
+      google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', width: 340, text: 'signup_with' });
+    };
+    document.head.appendChild(sc);
+  } else {
+    $('#demoBox').hidden = false;
+    $('#demoBox').onsubmit = function (e) {
+      e.preventDefault();
+      var em = $('#demoEmail').value.trim().toLowerCase();
+      API.Session.set({ email: em, name: '' }); step2(em, '');
+    };
+  }
+
+  $('#step2').onsubmit = function (e) {
+    e.preventDefault();
+    var btn = $('#btnRegister'); btn.disabled = true;
+    API.call('register', { name: $('#name').value, business: $('#business').value, phone: $('#phone').value, contactEmail: $('#contactEmail').value,
+      city: $('#city').value, website: $('#website').value, language: $('#language').value, currency: $('#currency').value, guestKey: API.guestKey(false) })
+      .then(function (r) {
+        localStorage.removeItem('qs_guest_key');
+        var c = r.companies[0];
+        API.Session.patch({ role: r.user.role, initials: r.user.initials, name: r.user.name, companyId: c.id, companyName: c.name, language: $('#language').value });
+        location.href = 'settings?welcome=1';
+      }).catch(App.fail).then(function () { btn.disabled = false; });
+  };
+})();
+</script>
+</body>
+</html>

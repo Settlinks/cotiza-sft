@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- HTTPS: upgrade any stray http:// subresource, then bounce http visitors to https -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<script>
+  (function () {
+    var h = location.hostname;
+    var local = h === "localhost" || h === "127.0.0.1" || h === "" || h.endsWith(".local");
+    if (location.protocol === "http:" && !local) {
+      location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<!-- Clean addresses: hide "index.html" and ".html" in the address bar -->
+<script>
+  (function () {
+    var p = location.pathname;
+    var clean = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (clean !== p && location.protocol !== "file:") {
+      history.replaceState(null, "", clean + location.search + location.hash);
+    }
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/app.js"></script>
+<script src="branding.js"></script>
+<script src="assets/brand.js"></script>
+<style>
+  /* Standard printed layout. Every company gets the same zones; only content and colors change. */
+  @page { size: Letter; margin: 10mm; }
+  body { background: #e9ebef; }
+  .bar { display: flex; gap: 8px; justify-content: center; padding: 12px; }
+  .page { width: 8.5in; min-height: 11in; margin: 0 auto 24px; background: #fff; padding: 0.4in; display: flex; flex-direction: column;
+          font-family: var(--doc-font); font-size: 9.5pt; color: #000; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .page b, .page .lbl { font-weight: 700; }
+  .page .val { color: #555; }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid var(--primary); padding-bottom: 8px; }
+  .hdr .logo img { max-height: 70px; max-width: 260px; object-fit: contain; display: block; }
+  .hdr .logo .slogan { font-size: 8pt; color: var(--primary); margin-top: 2px; }
+  .hdr .logo .cname { font-size: 16pt; font-weight: 700; color: var(--primary); }
+  .hdr .doc { text-align: right; }
+  .hdr .doc .ttl { font-size: 22pt; color: #8a8a8a; letter-spacing: 1px; }
+  .hdr .doc .no { color: var(--accent); font-weight: 700; font-size: 10pt; }
+  .top { display: grid; grid-template-columns: 1.6fr 1.35fr 1.35fr 1.35fr; gap: 0 10px; margin-top: 10px; font-size: 8pt; }
+  .top .co div { white-space: pre-line; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; align-content: start; }
+  .kv .lbl { text-align: right; white-space: nowrap; }
+  .kv .val { overflow-wrap: break-word; min-width: 0; }
+  .top.fit { grid-template-columns: minmax(1.6in, 1fr) max-content max-content max-content; }
+  .top.fit .kv .val { white-space: nowrap; }
+  .top.fit2 { grid-template-columns: minmax(1.15in, 1fr) max-content max-content max-content; }
+  .top.fit3 { font-size: 7.3pt; gap: 0 6px; }
+  .measure { position: absolute; left: -9999px; top: 0; visibility: hidden; width: max-content; }
+  .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-top: 10px; border-top: 1px solid #000; padding-top: 4px; }
+  .parties .addr { white-space: pre-line; font-weight: 700; }
+  .svc { display: flex; gap: 32px; margin-top: 14px; flex-wrap: wrap; }
+  .notes { margin-top: 10px; white-space: pre-line; }
+  .items { flex: 1; display: flex; flex-direction: column; margin-top: 12px; border: 1px solid #000; min-height: 3in; }
+  .items .row { display: grid; grid-template-columns: var(--cols, 0.45in 1fr 0.95in 0.75in 0.55in 1.1in); }
+  .items .row > div { padding: 2px 4px; border-right: 1px solid #000; }
+  .items .row > div:last-child { border-right: 0; }
+  .items .head { background: #e8e8e8; border-bottom: 1px solid #000; font-weight: 700; text-align: center; }
+  .items .body { white-space: pre-line; color: #333; }
+  .items .fill { flex: 1; }
+  .items .r { text-align: right; }
+  .items .money { display: flex; justify-content: space-between; }
+  .sum { display: grid; grid-template-columns: 1fr 2in 1.1in; border-top: 1px solid #000; }
+  .sum .left { padding: 4px; grid-column: 1; grid-row: 1 / span 9; }
+  .sum .lab { text-align: right; padding: 1px 6px; font-weight: 700; }
+  .sum .amt { background: #f0f0f0; padding: 1px 6px; border-left: 1px solid #000; display: flex; justify-content: space-between; }
+  .sum .grand { border-top: 1px solid #000; font-weight: 700; }
+  .red { color: var(--accent); }
+  .foot { text-align: center; font-weight: 700; margin-top: 18px; }
+  .paybtn { display: inline-block; margin-top: 8px; padding: 6px 16px; background: #000; color: #fff; text-decoration: none; font-family: system-ui, sans-serif; font-weight: 700; border-radius: 4px; }
+  .bank { white-space: pre-line; margin-top: 6px; font-size: 8.5pt; }
+  @media print {
+    body { background: #fff; }
+    .bar { display: none; }
+    .page { box-shadow: none; margin: 0; width: auto; min-height: calc(11in - 20mm); padding: 0; }
+    .paybtn { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .items .head, .sum .amt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="bar no-print">
+  <button class="primary" onclick="window.print()">Print / PDF</button>
+  <button onclick="window.close()">Close</button>
+  <span id="langSlot"></span>
+</div>
+<div class="page" id="page"><p>Loading...</p></div>
+
+<script>
+(function () {
+  var $ = App.$, esc = App.esc;
+  var s0 = API.Session.get();
+  if (!s0 || !s0.companyId) { location.href = './'; return; }
+  var type = App.qs('type') || 'quote', no = App.qs('no');
+
+  Promise.all([
+    API.call('getCompany'),
+    type === 'invoice' ? API.call('getInvoice', { invoiceNo: no }) : API.call('getQuote', { quoteNo: no, rev: App.qs('rev') })
+  ]).then(function (r) { render(r[0], r[1]); }).catch(function (e) { $('#page').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+
+  // Columns adjust to their content: number columns take exactly the width of their widest value,
+  // the description takes the rest. Header fields stay on one line when they fit the page.
+  function autoFit() {
+    var page = $('#page'), rows = App.$$('.items .row:not(.fill)', page);
+    if (!rows.length) return;
+    var widths = [0, 0, 0, 0, 0, 0];
+    rows.forEach(function (row, r) {
+      Array.prototype.forEach.call(row.children, function (cell, i) {
+        if (i === 1) return;
+        var m = cell.cloneNode(true);
+        m.className = cell.className + ' measure';
+        m.style.whiteSpace = 'nowrap';
+        if (row.classList.contains('head')) { m.style.whiteSpace = 'normal'; m.style.width = 'min-content'; }
+        row.appendChild(m);
+        widths[i] = Math.max(widths[i] || 0, Math.ceil(m.getBoundingClientRect().width) + (cell.classList.contains('money') ? 10 : 2));
+        m.remove();
+      });
+    });
+    var total = widths.reduce(function (a, b) { return a + (b || 0); }, 0), avail = $('.items', page).clientWidth;
+    if (total < avail * 0.62) {
+      $('.items', page).style.setProperty('--cols', widths.map(function (w, i) { return i === 1 ? 'minmax(0, 1fr)' : w + 'px'; }).join(' '));
+    }
+    // Try one-line header fields: first as is, then with a narrower company column, then a smaller font.
+    var top = $('.top', page), steps = ['fit', 'fit fit2', 'fit fit2 fit3'];
+    for (var i = 0; i < steps.length; i++) {
+      top.className = 'top ' + steps[i];
+      if (top.scrollWidth <= top.clientWidth + 1) return;
+    }
+    top.className = 'top';
+  }
+
+  function render(cfg, d) {
+    var c = cfg.company, s = cfg.settings, cur = d.currency || c.currency;
+    // The document prints in the quote's language; the ES / EN switch above prints it in the other one.
+    var lang = App.qs('lang') || d.language || c.language || App.uiLang();
+    var slot = $('#langSlot'); slot.innerHTML = '';
+    var tg = App.langToggle(function (l) { var u = new URL(location.href); u.searchParams.set('lang', l); location.replace(u.toString()); });
+    App.$$('button', tg).forEach(function (b) { var on = b.textContent.toLowerCase() === lang; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', String(on)); });
+    slot.appendChild(tg);
+    var t = function (k) { return App.t(k, lang); };
+    var f = d.fields || {};
+    App.applyTheme(c);
+    if (s.paperSize === 'A4') { var st = document.createElement('style'); st.textContent = '@page{size:A4}'; document.head.appendChild(st); }
+
+    var number = type === 'invoice' ? d.invoiceNo : Engine.displayQuoteNo(s, d);
+    document.title = (type === 'invoice' ? t('invoice') : t('quotation')) + ' ' + number;
+    var dash = function (v) { return v === undefined || v === null || String(v).trim() === '' ? '-' : String(v); };
+    var money = function (v) {
+      var txt = App.money(v, cur, lang), sym = txt.replace(/[\d\s.,-]/g, '');
+      return '<span>' + esc(sym) + '</span><span>' + esc(txt.replace(sym, '').trim()) + '</span>';
+    };
+
+    // value of a header field
+    function val(k) {
+      if (k === 'date' || k === 'expiry' || k === 'expectedDate') return App.fmtDate(k === 'expectedDate' ? f[k] : d[k], lang);
+      if (k === 'salesperson' || k === 'attn') return dash(d[k]);
+      return dash(f[k]);
+    }
+    function kv(keys) {
+      return '<div class="kv">' + keys.map(function (k) {
+        var label = App.fieldLabel(s, k, lang);
+        return '<div class="lbl' + (k === 'trackingNumber' ? ' red' : '') + '">' + esc(label) + ':</div><div class="val">' + esc(val(k)) + '</div>';
+      }).join('') + '</div>';
+    }
+
+    // Three columns of header fields in the standard order, only the ones the company shows.
+    var ORDER = ['salesperson', 'fob', 'shippingMethod', 'shippingCarrier', 'delivery', 'customerId', 'paymentTerms', 'shippingAccount',
+      'trackingNumber', 'leadTime', 'date', 'attn', 'email', 'phone', 'expiry'];
+    var shown = ORDER.filter(function (k) { return App.fieldShown(s, k) || ['date', 'salesperson'].indexOf(k) >= 0; });
+    if (type === 'invoice') shown = shown.filter(function (k) { return k !== 'expiry'; });
+    var per = Math.ceil(shown.length / 3);
+    var cols = [shown.slice(0, per), shown.slice(per, 2 * per), shown.slice(2 * per)];
+
+    var logo = c.logoUrl && !(API.Session.get() || {}).guest && c.plan !== 'guest' ? '<img src="' + esc(c.logoUrl) + '" alt="' + esc(c.name) + '">' : '<div class="cname">' + esc(c.name) + '</div>';
+    var svcKeys = ['service', 'expectedDate', 'advancePayment'].filter(function (k) { return App.fieldShown(s, k); });
+
+    var lines = (d.lines || []).map(function (l) {
+      return '<div class="row body"><div class="r">' + esc(l.line) + '</div><div>' + esc(l.description) + '</div><div class="money">' + money(l.unitCost) +
+        '</div><div class="r">' + esc(Number(l.qty).toFixed(1)) + '</div><div style="text-align:center">' + esc(l.unit) + '</div><div class="money">' + money(l.amount) + '</div></div>';
+    }).join('');
+
+    var curName = (cfg.currencies.filter(function (x) { return x.code === cur; })[0] || {}).name || cur;
+    var taxLabel = d.taxName ? d.taxName + ' ' + d.taxRate + '%' : '';
+    var afterDiscount = Engine.round2(Number(d.subtotal) - Number(d.discount));
+
+    var invoiceRefs = type === 'invoice'
+      ? '<div class="kv" style="margin-top:4px"><div class="lbl">' + esc(t('dueDate')) + ':</div><div class="val">' + esc(App.fmtDate(d.dueDate, lang)) + '</div>' +
+        (d.quoteNo ? '<div class="lbl">' + esc(t('quoteRef')) + ':</div><div class="val">' + esc(d.quoteNo) + '</div>' : '') + '</div>'
+      : '';
+
+    var pairs = [
+      [t('subtotal'), money(d.subtotal)],
+      [t('discount') + (Number(d.discountPct) ? ' ' + d.discountPct + '%' : ''), Number(d.discount) ? money(-d.discount) : '', 'red'],
+      [t('subtotalDiscount'), money(afterDiscount)],
+      [d.taxName ? taxLabel : t('tax'), Number(d.tax) ? money(d.tax) : ''],
+      [t('total'), money(d.total), 'grand']
+    ];
+    if (type === 'invoice') pairs.push([t('paid'), money(d.paid)], [t('balance'), money(d.balance), 'grand red']);
+    var sumRows = pairs.map(function (p) {
+      return '<div class="lab ' + (p[2] || '').replace('grand', '') + '">' + esc(p[0]) + '</div><div class="amt' + (/grand/.test(p[2] || '') ? ' grand' : '') + '">' + p[1] + '</div>';
+    }).join('');
+
+    $('#page').innerHTML =
+      '<div class="hdr"><div class="logo">' + logo + (c.slogan ? '<div class="slogan">' + esc(c.slogan) + '</div>' : '') + '</div>' +
+      '<div class="doc"><div class="ttl">' + esc(type === 'invoice' ? t('invoice') : t('quotation')) + '</div><div class="no">' + esc(number) + '</div>' + invoiceRefs + '</div></div>' +
+
+      '<div class="top"><div class="co"><b>' + esc(c.legalName || c.name) + '</b>' + (c.taxId ? '<div>' + esc(c.taxId) + '</div>' : '') +
+        '<div><b>' + esc(c.address) + '</b></div>' + (c.phone ? '<div>' + esc(t('phone')) + ': ' + esc(c.phone) + '</div>' : '') +
+        (c.email ? '<div>' + esc(t('email')) + ': ' + esc(c.email) + '</div>' : '') + (c.website ? '<div>' + esc(c.website) + '</div>' : '') + '</div>' +
+        kv(cols[0]) + kv(cols[1]) + kv(cols[2]) + '</div>' +
+
+      '<div class="parties"><div><b>' + esc(t('billTo')) + ':</b><div class="kv"><div class="val">' + esc(t('customer')) + ':</div><div class="addr">' + esc(d.clientName) + '</div>' +
+        '<div class="val">' + esc(t('address')) + ':</div><div class="addr">' + esc(d.billTo) + '</div></div></div>' +
+        '<div><b>' + esc(t('shipTo')) + ':</b> ' + (d.shipTo ? '' : '<span class="val">' + esc(t('sameAsBilling')) + '</span>') +
+        (d.shipTo ? '<div class="addr">' + esc(d.shipTo) + '</div>' : '') + '</div></div>' +
+
+      (svcKeys.length ? '<div class="svc">' + svcKeys.map(function (k) { return '<span><b>' + esc(App.fieldLabel(s, k, lang)) + ':</b> <span class="val">' + esc(val(k)) + '</span></span>'; }).join('') + '</div>' : '') +
+      (d.notes ? '<div class="notes"><b>' + esc(t('notes')) + ':</b> <span class="val">' + esc(d.notes) + '</span></div>' : '') +
+
+      '<div class="items"><div class="row head"><div>' + esc(t('line')) + '</div><div>' + esc(t('description')) + '</div><div>' + esc(t('unitCost')) +
+        '</div><div>' + esc(t('quantity')) + '</div><div>' + esc(t('unit')) + '</div><div>' + esc(t('amount')) + '</div></div>' + lines +
+        '<div class="row fill"><div></div><div></div><div></div><div></div><div></div><div></div></div>' +
+        '<div class="sum"><div class="left"><b>' + esc(d.taxName ? '' : (s.noTaxText || t('noTax'))) + '</b></div>' + sumRows +         '</div></div>' +
+
+      '<div style="margin-top:6px"><b>' + esc(t('currency')) + ':</b> <span class="val">' + esc(curName) + '</span></div>' +
+      '<div><b>' + esc(t('totalWords')) + ':</b> <span class="val">' + esc(Engine.amountInWords(d.total, cur, lang, s.amountWordsStyle)) + '</span></div>' +
+      (s.bankDetails ? '<div class="bank"><b>' + esc(t('bankDetails')) + ':</b>\n' + esc(s.bankDetails) + '</div>' : '') +
+      (s.showPaymentButton && s.paymentLink ? '<div style="text-align:right"><a class="paybtn" href="' + esc(s.paymentLink) + '" target="_blank" rel="noopener">' + esc(s.paymentLabel || 'Pay') + '</a></div>' : '') +
+      '<div class="foot">' + esc(c.footer || t('thankYou')) + '</div>';
+
+    autoFit();
+    // Free and guest documents carry the directory branding.
+    if (window.Brand && Brand.required(c)) Brand.protectPrint($('#page'), lang);
+    if (App.qs('auto') === '1') setTimeout(function () { window.print(); }, 400);
+  }
+})();
+</script>
+</body>
+</html>
