@@ -314,3 +314,110 @@ var App = (function () {
     config: function () { return cfgCache; }
   };
 })();
+
+
+/* ======================================================================
+ * Santa Fe Tijuana shell: language hand-off, header bridge and footer.
+ * Does nothing on print.html (printed quotes and invoices stay untouched).
+ * ====================================================================== */
+(function () {
+  'use strict';
+  if (/\/print(\.html)?\/?$/.test(location.pathname)) return;
+
+  var SITE = 'https://santafetijuana.com/';
+  var LOGO = 'https://static.wixstatic.com/shapes/49ea47_c66ce2c314d141f6b444d9c1616d1524.svg';
+  var root = document.documentElement;
+
+  // 1) Language arriving from the main site (?lang=es|en): remember it and clean the address.
+  try {
+    var qp = new URLSearchParams(location.search), ql = qp.get('lang');
+    if (ql === 'en' || ql === 'es') {
+      localStorage.setItem('qs_ui_lang', ql);
+      qp.delete('lang');
+      var qs = qp.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    }
+  } catch (e) { /* storage blocked: ignore */ }
+
+  root.classList.add('sft');
+
+  // 2) Fonts and favicon
+  if (!document.querySelector('link[data-sft-fonts]')) {
+    var f = document.createElement('link');
+    f.rel = 'stylesheet'; f.setAttribute('data-sft-fonts', '1');
+    f.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Poppins:wght@400;500;600&display=swap';
+    document.head.appendChild(f);
+  }
+  if (!document.querySelector('link[rel~="icon"]')) {
+    var ic = document.createElement('link'); ic.rel = 'icon'; ic.href = LOGO; document.head.appendChild(ic);
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function lang() { return (window.App && App.uiLang) ? App.uiLang() : 'es'; }
+
+  var S = {
+    es: {
+      back: 'Volver a Santa Fe Tijuana', sub: 'Directorio Comunitario', home: 'Inicio', dir: 'Directorio', quotes: 'Cotizaciones', about: 'Nosotros',
+      tag: 'Cotizaciones profesionales para los negocios de Santa Fe, Tijuana. Gratis y con tu propia marca.',
+      colNav: 'Navegación', colQ: 'Cotizaciones', create: 'Crea tus cotizaciones', reg: 'Regístrate gratis', colC: 'Contacto',
+      group: 'Grupo', page: 'Página', by: 'Diseñado por YATELASA', rights: 'santafetijuana.com · Directorio Comunitario'
+    },
+    en: {
+      back: 'Back to Santa Fe Tijuana', sub: 'Community Directory', home: 'Home', dir: 'Directory', quotes: 'Quotations', about: 'About',
+      tag: 'Professional quotations for the businesses of Santa Fe, Tijuana. Free and with your own brand.',
+      colNav: 'Navigation', colQ: 'Quotations', create: 'Create your quotations', reg: 'Register free', colC: 'Contact',
+      group: 'Group', page: 'Page', by: 'Designed by YATELASA', rights: 'santafetijuana.com · Community Directory'
+    }
+  };
+
+  function build() {
+    var l = lang(), s = S[l], q = '?lang=' + l;
+    var arrow = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+
+    var bar = document.createElement('div');
+    bar.className = 'sft-bridge no-print';
+    bar.innerHTML =
+      '<a class="sft-brand" href="' + SITE + q + '" aria-label="Santa Fe Tijuana">' +
+        '<img src="' + LOGO + '" alt="" width="30" height="30">' +
+        '<span class="sft-word">Santa Fe <span>Tijuana</span></span>' +
+        '<span class="sft-sub">' + esc(s.sub) + '</span>' +
+      '</a>' +
+      '<nav class="sft-links" aria-label="Santa Fe Tijuana">' +
+        '<a class="sft-back" href="' + SITE + q + '">' + arrow + '<span>' + esc(s.back) + '</span></a>' +
+        '<a class="sft-opt" href="' + SITE + q + '">' + esc(s.home) + '</a>' +
+        '<a class="sft-opt" href="' + SITE + 'directory' + q + '">' + esc(s.dir) + '</a>' +
+        '<a class="sft-opt active" href="./" aria-current="page">' + esc(s.quotes) + '</a>' +
+        '<a class="sft-opt" href="' + SITE + 'about' + q + '">' + esc(s.about) + '</a>' +
+      '</nav>';
+    document.body.insertBefore(bar, document.body.firstChild);
+
+    var ft = document.createElement('footer');
+    ft.className = 'sft-footer no-print';
+    ft.innerHTML =
+      '<div class="sft-footer-inner">' +
+        '<div><div class="sft-flogo"><img src="' + LOGO + '" alt="" width="28" height="28"><span>Santa Fe <b>Tijuana</b></span></div>' +
+          '<p class="sft-tag">' + esc(s.tag) + '</p>' +
+          '<div class="sft-social">' +
+            '<a href="https://www.facebook.com/groups/1882727718596148" target="_blank" rel="noopener">' + esc(s.group) + ' Facebook</a>' +
+            '<a href="https://www.facebook.com/profile.php?id=61579330882423" target="_blank" rel="noopener">' + esc(s.page) + ' Facebook</a>' +
+            '<a href="https://chat.whatsapp.com/I7A1gycBvilEVZ0i3UkDVj" target="_blank" rel="noopener">WhatsApp</a>' +
+          '</div></div>' +
+        '<div><div class="sft-ftitle">' + esc(s.colNav) + '</div><div class="sft-flinks">' +
+          '<a href="' + SITE + q + '">' + esc(s.home) + '</a>' +
+          '<a href="' + SITE + 'directory' + q + '">' + esc(s.dir) + '</a>' +
+          '<a href="' + SITE + 'about' + q + '">' + esc(s.about) + '</a></div></div>' +
+        '<div><div class="sft-ftitle">' + esc(s.colQ) + '</div><div class="sft-flinks">' +
+          '<a href="./">' + esc(s.create) + '</a>' +
+          '<a href="register">' + esc(s.reg) + '</a></div></div>' +
+        '<div><div class="sft-ftitle">' + esc(s.colC) + '</div><div class="sft-flinks">' +
+          '<a href="mailto:info@santafetijuana.com">info@santafetijuana.com</a>' +
+          '<a href="' + SITE + q + '">santafetijuana.com</a></div></div>' +
+      '</div>' +
+      '<div class="sft-fbottom"><span>&copy; ' + new Date().getFullYear() + ' ' + esc(s.rights) + '</span><span>' + esc(s.by) + '</span></div>';
+    document.body.appendChild(ft);
+  }
+
+  // Runs after the page's own inline scripts have built their own top bar.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+})();
