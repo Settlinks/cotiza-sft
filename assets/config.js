@@ -8,7 +8,7 @@ window.QS_CONFIG = {
   // Leave empty: 'google' when apiUrl is filled in, otherwise 'demo'.
   mode: '',
   // Apps Script web app URL ending in /exec (Deploy > Manage deployments)
-  apiUrl: 'https://script.google.com/macros/s/AKfycbxtMJXM0UZlfBqONjfVTBsD8vk5MsvrFxV_OWbPxXfp-tZEswpC3Jpa4ue5t9yv3XV0/exec',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbyWNBOHYMzzNoh3p_C19EOs5GKhpfeGf8bWoflooTyzA2a85zPdSWqtioasT4quSsKu/exec',
   // OAuth 2.0 Web client ID from Google Cloud Console (same value as the GOOGLE_CLIENT_ID script property)
   googleClientId: '468149849231-fdp15c34pqpgkidpr0342u3do3fm3a12.apps.googleusercontent.com',
   appName: 'Quotations',
