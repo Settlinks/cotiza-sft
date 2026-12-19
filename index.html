@@ -106,15 +106,20 @@
     guestText: L('Create quotes right away. They are printed with this site’s branding. Register to use your own logo and send them by email.',
       'Crea cotizaciones de inmediato. Se imprimen con la marca de este sitio. Regístrate para usar tu propio logo y enviarlas por correo.'),
     lblGName: L('Your name', 'Tu nombre'), lblGPhone: L('Phone', 'Teléfono'), lblGBusiness: L('Business (optional)', 'Negocio (opcional)'),
-    privacy: L(  'By clicking "Generate Quote", you acknowledge our Privacy Policy.',
-  'Al hacer clic en "Generar cotización", reconoces nuestra Política de Privacidad.'),
+    privacy: L(  'By clicking "Generate Quote", you acknowledge our Privacy Notice.',
+  'Al hacer clic en "Generar cotización", reconoces nuestra Aviso de Privacidad.'),
     btnGuest: L('Start quoting', 'Empezar a cotizar'),
     pickText: L('Choose a company', 'Elige una empresa'), lblNc: L('Company name', 'Nombre de la empresa'),
     btnNc: L('Create', 'Crear'), addCompany: L('+ New company', '+ Nueva empresa'), back: L('Sign out', 'Salir')
   };
   Object.keys(txt).forEach(function (k) {
   if (k === 'privacy') {
-    $('#privacy').innerHTML = txt[k] + ' <a href="https://santafetijuana.com/aviso-de-privacidad.html" target="_blank" rel="noopener noreferrer">' +
+    var privacyUrl = es
+      ? 'https://santafetijuana.com/aviso-de-privacidad'
+      : 'https://santafetijuana.com/privacy-notice';
+
+    $('#privacy').innerHTML = txt[k] +
+      ' <a href="' + privacyUrl + '" target="_blank" rel="noopener noreferrer">' +
       L('Read more', 'Leer más') + '</a>';
   } else {
     $('#' + k).textContent = txt[k];
