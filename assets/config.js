@@ -11,7 +11,7 @@ window.QS_CONFIG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyWNBOHYMzzNoh3p_C19EOs5GKhpfeGf8bWoflooTyzA2a85zPdSWqtioasT4quSsKu/exec',
   // OAuth 2.0 Web client ID from Google Cloud Console (same value as the GOOGLE_CLIENT_ID script property)
   googleClientId: '468149849231-fdp15c34pqpgkidpr0342u3do3fm3a12.apps.googleusercontent.com',
-  appName: 'Quotations',
+  appName: 'Cotiza con SFT',
   // Primary language of this website: 'es' (Spanish) or 'en' (English).
   // Visitors can still switch with the ES / EN toggle on every page; their choice is remembered.
   defaultLanguage: 'es',
